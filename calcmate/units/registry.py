@@ -37,6 +37,30 @@ PINT_ALIASES = {
     "h": "hour",
     "hr": "hour",
     "day": "day",
+    # angles and rotation (projectile, rotational, circular motion)
+    "rad": "radian",
+    "radian": "radian",
+    "radians": "radian",
+    "deg": "degree",
+    "degree": "degree",
+    "degrees": "degree",
+    "°": "degree",
+    "rad/s": "radian/second",
+    "rad/s**2": "radian/second**2",
+    "rad/s2": "radian/second**2",
+    "rev": "revolution",
+    "revs": "revolution",
+    "revolution": "revolution",
+    "revolutions": "revolution",
+    # Pint has no "rpm"; it is an angular speed here (-> rad/s via 2*pi/60).
+    # Not for `frequency` (Hz): Pint's revolution is 2*pi rad, so rpm -> Hz
+    # would be off by 2*pi.
+    "rpm": "revolution/minute",
+    "rev/min": "revolution/minute",
+    "rev/s": "revolution/second",
+    "rps": "revolution/second",
+    "hz": "hertz",
+    "1/s": "1/second",
 }
 
 

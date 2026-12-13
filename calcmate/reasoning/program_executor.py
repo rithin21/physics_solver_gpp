@@ -6,7 +6,7 @@ for equation solving. It is the deterministic engine that (a) replays dataset
 cases to prove each program reproduces its ``final_answer`` and (b) will later
 back the live planner->execute path.
 
-Opcodes: identify_law, convert_units, apply_constraint, solve_equation, verify.
+Opcodes: identify_law, convert_units, apply_constraint, solve_equation, calculus, multiphase, verify.
 
 The VM reads all physics knowledge (SI units, dimensions, equation expressions,
 constraint implications) from the graph -- no hard-coded per-symbol tables.
@@ -22,8 +22,11 @@ import sympy as sp
 from calcmate.knowledge import PhysicsKnowledgeGraph, load_default_graph
 from calcmate.units import convert
 
-# SymPy symbols the kinematics equations may reference.
-_SYMPY_LOCALS = {name: sp.Symbol(name) for name in ("u", "v", "a", "t", "s", "distance", "speed", "time")}
+from calcmate.symbols import CANONICAL_SYMBOLS
+
+# SymPy symbols the kinematics equations may reference: every canonical
+# symbol (was a hard-coded 8-symbol list that silently missed avg_v, v1, ...).
+_SYMPY_LOCALS = {name: sp.Symbol(name) for name in CANONICAL_SYMBOLS}
 
 
 class ExecError(Exception):
@@ -58,6 +61,10 @@ class ProgramExecutor:
 
         for symbol, quantity in case.get("givens", {}).items():
             state[symbol] = {"value": float(quantity["value"]), "unit": quantity.get("unit", "")}
+        # variable acceleration: functions of t (SI), consumed by "calculus" ops
+        self._functions = {kind: spec["expression"] for kind, spec in (case.get("functions") or {}).items()}
+        # multi-stage motion: phases (symbol -> {value, unit}, plus constant/stops flags)
+        self._phases = case.get("phases") or []
 
         target = case.get("target", {})
         target_symbol = target.get("symbol")
@@ -107,6 +114,10 @@ class ProgramExecutor:
                 raise ExecError(f"apply_constraint references unknown constraint {constraint_id!r}")
             implies = self._constraints[constraint_id].get("implies", {})
             for symbol, value in implies.items():
+                if symbol == "a" and float(value) == -9.8 and "g" in state:  # stated g wins (as in the live solver)
+                    g = state["g"]
+                    g_si = convert(g["value"], g["unit"], self.si_unit.get("g", "m/s^2"))
+                    value = -abs(g_si if g_si is not None else g["value"])
                 state[symbol] = {"value": float(value), "unit": self.si_unit.get(symbol, "")}
             trace.append(f"apply_constraint {constraint_id} -> {implies}")
 
@@ -132,11 +143,59 @@ class ProgramExecutor:
             state[for_symbol] = {"value": value, "unit": self.si_unit.get(for_symbol, "")}
             trace.append(f"solve_equation {equation_id} for {for_symbol} = {value:g}")
 
+        elif name == "calculus":
+            self._calculus(op, state, trace)
+
+        elif name == "multiphase":
+            self._multiphase(op, state, trace)
+
         elif name == "verify":
             trace.append("verify")
 
         else:
             raise ExecError(f"unknown op {name!r}")
+
+    def _multiphase(self, op: dict[str, Any], state: dict[str, dict[str, Any]], trace: list[str]) -> None:
+        """{"op": "multiphase", "target": "s_total"}: solve the case's phases
+        with reasoning/multiphase.py (SUVAT per phase, continuity, totals)."""
+        from calcmate.models import ExtractedProblem, Quantity
+        from calcmate.reasoning.multiphase import MultiPhaseSolver
+
+        target = op.get("target")
+        phases = [{k: ((v["value"], v["unit"]) if isinstance(v, dict) else v) for k, v in p.items()} for p in self._phases]
+        quantities = {s: Quantity(s, e["value"], e["unit"], "state") for s, e in state.items()
+                      if s in ("u", "t_total", "s_total")}
+        try:
+            steps = MultiPhaseSolver(self.graph).solve(
+                ExtractedProblem(raw_text="", quantities=quantities, target=target, phases=phases))
+        except Exception as exc:  # noqa: BLE001
+            raise ExecError(f"multiphase for {target!r} failed: {exc}") from exc
+        base = target.split("@")[0]
+        state[target] = {"value": steps[-1].raw_value, "unit": self.si_unit.get(base, "")}
+        trace.append(f"multiphase {len(phases)} phase(s) -> {target} = {steps[-1].raw_value:g}")
+
+    def _calculus(self, op: dict[str, Any], state: dict[str, dict[str, Any]], trace: list[str]) -> None:
+        """{"op": "calculus", "target": "s"}: plan + run the calculus relations
+        (reasoning/calculus.py) from the case's functions and the SI state."""
+        from calcmate.reasoning.calculus import execute, parse_function, plan
+
+        relations = {node_id for node_id, _ in self.graph.nodes_by_type("calculus_relation")}
+        target = op.get("target")
+        functions = {kind: parse_function(text) for kind, text in self._functions.items()}
+        values = {symbol: entry["value"] for symbol, entry in state.items()}
+        try:
+            steps = plan(set(functions), set(values), target)
+            for step in steps:
+                if step.relation not in relations:
+                    raise ExecError(f"calculus relation {step.relation!r} is not in the graph")
+            solved = execute(steps, functions, values)
+        except ExecError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - any calculus failure is an execution failure
+            raise ExecError(f"calculus for {target!r} failed: {exc}") from exc
+        for step in solved:
+            state[step.solved_symbol] = {"value": step.raw_value, "unit": self.si_unit.get(step.solved_symbol, "")}
+        trace.append(f"calculus {' -> '.join(s.relation for s in steps)} = {solved[-1].raw_value:g}")
 
     def _solve(self, equation_id: str, for_symbol: str, state: dict[str, dict[str, Any]]) -> float:
         attrs = self._equations[equation_id]
@@ -159,7 +218,8 @@ class ProgramExecutor:
         if not reals:
             raise ExecError(f"{equation_id}: no real solution for {for_symbol!r}")
         non_negative = [value for value in reals if value >= 0]
-        return min(non_negative) if non_negative else reals[0]
+        positive = [value for value in non_negative if value > 1e-9]  # as the live solver: t = 0 is the trivial root
+        return min(positive) if positive else min(non_negative) if non_negative else reals[0]
 
     def _unit_match(self, actual: str, expected: str) -> bool:
         if (actual or "").strip() == (expected or "").strip():

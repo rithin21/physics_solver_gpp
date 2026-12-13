@@ -28,6 +28,11 @@ V2_CASE_DIRS = [CASE_DIR / "kinematics"]
 NODE2VEC_EMBEDDINGS_PATH = CASE_DIR / "node2vec_embeddings.json"
 FAISS_INDEX_PATH = CASE_DIR / "kinematics_cases.faiss"
 FAISS_META_PATH = CASE_DIR / "kinematics_cases.meta.json"
+# Case GNN (backend "gnn"): sentence embeddings cache, the WL case graph, and
+# the trained model. Rebuild with `python -m scripts.train_case_gnn`.
+SEMANTIC_EMBEDDINGS_PATH = CASE_DIR / "semantic_embeddings.npy"
+WL_CASE_GRAPH_PATH = CASE_DIR / "wl_case_graph.json"
+CASE_GNN_PATH = CASE_DIR / "case_gnn.pt"
 
 FRONTEND_DIST_DIR = PROJECT_ROOT / "frontend" / "dist"
 LEGACY_WEB_DIR = PROJECT_ROOT / "web"
@@ -52,8 +57,12 @@ class Settings:
     groq_max_tokens: int = 4000
     # Stronger model for the experimental planning/fallback stages.
     reasoning_model: str = DEFAULT_REASONING_MODEL
-    # "tfidf" (default), "faiss", or "memory". Unknown values mean tfidf.
+    # "tfidf" (default), "faiss", "memory" or "gnn". Unknown values mean tfidf.
     retrieval_backend: str = "tfidf"
+    # GNN backend only: may a voted constraint the text doesn't state be used
+    # as an explicit assumption? "strict" (default): no. "flagged": yes, and
+    # the answer's trace lists it as an assumption.
+    gnn_assumption_mode: str = "strict"
     use_dspy_narrator: bool = True
     use_llm_reasoning: bool = True
 
@@ -67,6 +76,7 @@ class Settings:
             groq_max_tokens=int(env.get("GROQ_MAX_TOKENS", "4000")),
             reasoning_model=env.get("CALCMATE_REASONING_MODEL", DEFAULT_REASONING_MODEL),
             retrieval_backend=env.get("CALCMATE_RETRIEVAL_BACKEND", "tfidf").lower(),
+            gnn_assumption_mode=env.get("CALCMATE_GNN_ASSUMPTIONS", "strict").lower(),
             use_dspy_narrator=env.get("CALCMATE_USE_DSPY_NARRATOR", "1") != "0",
             use_llm_reasoning=env.get("CALCMATE_USE_LLM_REASONING", "1") != "0",
         )

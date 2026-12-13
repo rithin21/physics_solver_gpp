@@ -49,7 +49,11 @@ def build_components(
         extractor=extractor or DSPyPhysicsExtractor(settings),
         retriever=retriever or create_retriever(settings.retrieval_backend, cases),
         reasoner=PhysicsReasoner(graph),
-        fallback_solver=CaseFallbackSolver(graph, cases_by_id={case["case_id"]: case for case in cases}),
+        fallback_solver=CaseFallbackSolver(
+            graph,
+            cases_by_id={case["case_id"]: case for case in cases},
+            assumption_mode=settings.gnn_assumption_mode,
+        ),
         narrator=narrator or Narrator(graph, settings),
         attempt_logger=attempt_logger or NoopAttemptLogger(),
     )

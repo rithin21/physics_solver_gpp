@@ -40,6 +40,9 @@ class ConstraintState:
         """
         changed = False
         for symbol, value in implied.items():
+            # "take g = 10 m/s^2": a gravity constraint uses the stated g
+            if symbol == "a" and float(value) == -9.8 and "g" in self.quantities:
+                value = -abs(self.quantities["g"].value)
             if symbol not in self.quantities or override:
                 self.quantities[symbol] = Quantity(symbol, float(value), UNIT_BY_SYMBOL.get(symbol, ""), constraint_id)
                 changed = True
@@ -117,18 +120,49 @@ class MetaRuleConstraints:
     phase = Phase.META_RULES
 
     # Base phrasings; compiled so "dropping", "started from rest" also match.
-    FREE_FALL = compile_phrase_set(["free fall", "thrown upward", "thrown up", "dropped"])
+    FREE_FALL = compile_phrase_set([
+        "free fall", "thrown upward", "thrown up", "dropped",
+        "thrown vertically", "vertically upward", "vertically upwards", "straight up", "straight upward",
+        "projected upward", "projected vertically", "launched upward", "launched vertically", "fired upward",
+        "fired vertically", "tossed upward", "tossed up", "falls freely", "falling freely", "freely falling",
+    ])
     FROM_REST = compile_phrase_set(["from rest", "dropped"])
+
+    # What each built-in rule implies - the meta-rule counterpart of a graph
+    # constraint's "implies" attribute (see constraint_implies()).
+    IMPLIES: dict[str, dict[str, float]] = {
+        "meta_free_fall_a_minus_g": {"a": -9.8},
+        "meta_from_rest_u_zero": {"u": 0.0},
+    }
+
+    # Wording that says the velocity changes. Fires a marker constraint that
+    # implies no value; equation_rules.UniformMotionOnlyRule then keeps
+    # s = v*t out ("accelerates uniformly to 20 m/s in 10 s" is not 20*10).
+    CHANGING_VELOCITY = compile_phrase_set(["accelerat", "decelerat", "brak", "speeds up", "slows down", "slows to",
+                                            "retard"])
 
     def apply(self, problem: ExtractedProblem, state: ConstraintState, retrieved_cases: list[RetrievedCase]) -> None:
         text = problem.raw_text.lower()
+        if self.CHANGING_VELOCITY.search(text) and "meta_changing_velocity" not in state.fired:
+            state.fired.append("meta_changing_velocity")
         if self.FREE_FALL.search(text):
-            state.apply("meta_free_fall_a_minus_g", {"a": -9.8}, override=True)
+            state.apply("meta_free_fall_a_minus_g", self.IMPLIES["meta_free_fall_a_minus_g"], override=True)
         if "u" not in state.quantities and self.FROM_REST.search(text):
-            state.apply("meta_from_rest_u_zero", {"u": 0.0})
+            state.apply("meta_from_rest_u_zero", self.IMPLIES["meta_from_rest_u_zero"])
 
     def describe(self, count: int, total_fired: int) -> str:
         return f"Applied {count} fallback constraints."
+
+
+def constraint_implies(graph: PhysicsKnowledgeGraph, constraint_id: str) -> dict[str, float]:
+    """What a constraint id implies, whether it is a graph constraint node or
+    a built-in meta rule. Unknown ids imply nothing."""
+    if constraint_id in MetaRuleConstraints.IMPLIES:
+        return dict(MetaRuleConstraints.IMPLIES[constraint_id])
+    try:
+        return dict(graph.node(constraint_id).get("implies", {}))
+    except KeyError:
+        return {}
 
 
 class ConstraintResolver:

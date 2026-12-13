@@ -37,6 +37,23 @@ def normalize_case(data: dict) -> dict:
     normalized["known_symbols"] = sorted(givens)
     normalized["unknown"] = target.get("symbol", "")
     normalized["equations_used"] = [op["equation"] for op in program if op.get("op") == "solve_equation"]
+    if any(op.get("op") == "multiphase" for op in program):
+        # one part per phase kind, plus the relation that produces the target
+        kinds = ["phase_constant" if p.get("constant") else "phase_stops" if p.get("stops") else "phase_accelerating"
+                 for p in data.get("phases") or []]
+        symbol = target.get("symbol", "").split("@")[0]
+        final = {"s_total": "phase_total_distance", "t_total": "phase_total_time", "speed": "phase_average_speed"}
+        normalized["equations_used"] += kinds + [final.get(symbol, "phase_continuity")]
+    if any(op.get("op") == "calculus" for op in program):
+        # the calculus relations the case's functions + target need, as recipe parts
+        from calcmate.reasoning.calculus import plan
+
+        known = set(givens) | {"u"}  # u may come from a constraint ("from rest"); parts only
+        try:
+            normalized["equations_used"] += [s.relation for s in plan(set(data.get("functions") or {}), known,
+                                                                      target.get("symbol", ""))]
+        except Exception:  # noqa: BLE001 - an unplannable case keeps the ops it states
+            pass
     normalized["constraints_fired"] = [op["constraint"] for op in program if op.get("op") == "apply_constraint"]
     normalized["law_nodes"] = [op["law"] for op in program if op.get("op") == "identify_law"]
     # v2 states constraints by id and lets the graph supply what they imply,
@@ -70,3 +87,33 @@ def load_all_cases(paths: list[Path] | None = None, directories: list[Path] | No
 def known_symbol_set(case: dict) -> set[str]:
     """Bare symbols of a case's knowns. Older records store "symbol=value"."""
     return {str(raw).split("=")[0].strip() for raw in case.get("known_symbols", []) or []}
+
+
+Recipe = tuple[str, tuple[str, ...], frozenset[tuple[str, float]]]
+
+
+def case_recipe(case: dict, graph) -> Recipe:
+    """A case's solution recipe with constraints compared by *meaning*.
+
+    ``(unknown, equations_used, {(symbol, implied value), ...})`` - so
+    ``meta_from_rest_u_zero`` and ``constraint_from_rest`` (both u = 0) give
+    the same recipe.
+
+    Only constraints that feed the recipe's equations count: "constant speed"
+    (a = 0) on an ``s = v*t`` problem changes nothing about how it is solved.
+    A constraint id nothing knows about keeps its id as its meaning, so it
+    never silently matches something else.
+    """
+    from calcmate.reasoning.constraints import constraint_implies  # avoid an import cycle
+
+    equations = tuple(case.get("equations_used") or [])
+    symbols_of = dict(graph.nodes_by_type("equation"))
+    used = {s for eq in equations for s in symbols_of.get(eq, {}).get("symbols", [])}
+
+    meanings: set[tuple[str, float]] = set()
+    for constraint_id in case.get("constraints_fired") or []:
+        implied = constraint_implies(graph, constraint_id)
+        if not implied:
+            meanings.add((constraint_id, float("nan")))
+        meanings |= {(symbol, float(value)) for symbol, value in implied.items() if symbol in used}
+    return (case.get("unknown", ""), equations, frozenset(meanings))

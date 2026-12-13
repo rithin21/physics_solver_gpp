@@ -47,7 +47,40 @@ class ExtractionNormalizer:
             target=target,
             trigger_phrases=self._trigger_phrases(text, data),
             domain_hint=str(data.get("domain_hint", "kinematics")).strip().lower() or "kinematics",
+            functions=self._read_functions(data),
+            phases=self._read_phases(data),
         )
+
+    @staticmethod
+    def _read_phases(data: dict[str, Any]) -> list[dict]:
+        """``phases_raw``: [{"a": [3, "m/s^2"], "t": [5, "s"]}, {"t": [10, "s"], "constant": true}, ...]."""
+        phases = []
+        for raw in data.get("phases_raw") or []:
+            phase: dict = {}
+            for key, value in (raw or {}).items():
+                if key in ("constant", "stops"):
+                    phase[key] = bool(value)
+                elif key in ("u", "v", "a", "t", "s") and isinstance(value, (list, tuple)) and len(value) == 2:
+                    phase[key] = (float(value[0]), str(value[1]))
+            if phase:
+                phases.append(phase)
+        return phases if len(phases) >= 2 else []
+
+    @staticmethod
+    def _read_functions(data: dict[str, Any]) -> dict[str, str]:
+        """``functions_raw``: {"position"|"velocity"|"acceleration": "4t^3 - 12t^2"}.
+        Kept only if it parses as a function of t alone (calculus.parse_function)."""
+        from calcmate.reasoning.calculus import KINDS, parse_function
+
+        out: dict[str, str] = {}
+        for kind, text in (data.get("functions_raw") or {}).items():
+            kind = str(kind).strip().lower()
+            if kind in KINDS and text:
+                try:
+                    out[kind] = str(parse_function(str(text)))
+                except Exception as exc:  # noqa: BLE001 - an unparseable formula is an extraction failure
+                    raise ExtractionError(f"Could not read the {kind} function {text!r}: {exc}") from exc
+        return out
 
     # ---- step 2: reading quantities
 

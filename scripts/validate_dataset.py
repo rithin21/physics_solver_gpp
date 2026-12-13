@@ -27,6 +27,8 @@ REQUIRED_FIELDS = {
 VALID_GRADES = {6, 7, 9, 11}
 VALID_DIFFICULTIES = {"easy", "medium", "hard"}
 COMMON_UNITS = {
+    # angles / rotation (projectile, rotational, circular motion)
+    "rad", "deg", "degree", "degrees", "rad/s", "rad/s^2", "rpm", "rev", "rev/min", "rev/s", "hz",
     "m",
     "cm",
     "km",

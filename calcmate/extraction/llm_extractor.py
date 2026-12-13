@@ -26,10 +26,10 @@ class DSPyPhysicsExtractor:
         self.normalizer = normalizer or ExtractionNormalizer()
 
     def extract(self, text: str) -> ExtractedProblem:
-        prediction = self.program(problem_text=text)
+        prediction = self.program(problem_text=text)#calls the LLM via DSPy, which calls Groq. The LLM returns a JSON string in prediction.extraction_json.
         raw_json = getattr(prediction, "extraction_json", "")
         try:
             data = parse_json_object(raw_json)
         except LLMOutputError as exc:
             raise ExtractionError(f"LLM extraction {exc}") from exc
-        return self.normalizer.normalize(text, data)
+        return self.normalizer.normalize(text, data)#Just normalizes the JSON into an ExtractedProblem; no physics reasoning happens here.

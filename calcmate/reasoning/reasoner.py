@@ -7,6 +7,7 @@ and each phase is delegated to one small collaborator:
   4   ConstraintResolver      reasoning/constraints.py
   4d  completeness check      (this file, via derive_reachable)
   5   ForwardChainingSolver   reasoning/forward_chaining.py
+      (or CalculusSolver,     reasoning/calculus.py, when a quantity is a function of time)
   6   SolutionPathSelector    reasoning/path_selection.py
   7   DimensionalVerifier     units/verification.py
 """
@@ -26,6 +27,8 @@ from calcmate.models import (
     UnitValidation,
 )
 from calcmate.phases import Phase
+from calcmate.reasoning.calculus import CalculusSolver
+from calcmate.reasoning.multiphase import MultiPhaseSolver
 from calcmate.reasoning.constraints import ConstraintResolver
 from calcmate.reasoning.diagnosis import UnsolvableDiagnoser
 from calcmate.reasoning.equation_rules import EquationGate
@@ -48,6 +51,8 @@ class PhysicsReasoner:
         self.verifier = verifier or DimensionalVerifier(unit_validator or UnitValidator())
         self.constraints = ConstraintResolver.default(graph)
         self.search = ForwardChainingSolver(SympyEquationSolver(graph), self.gate)
+        self.calculus = CalculusSolver()
+        self.multiphase = MultiPhaseSolver(graph)
         self.path_selector = SolutionPathSelector()
         self.diagnoser = UnsolvableDiagnoser(graph, self.gate)
 
@@ -59,8 +64,13 @@ class PhysicsReasoner:
         trace: list[PhaseTrace] = []
         try:
             equations = self.resolve_domain(problem, trace)                                   # 3
-            problem, fired = self.resolve_constraints(problem, retrieved_cases or [], trace)  # 4a-4d
-            raw_steps = self.search.solve(problem, equations, fired, trace)                   # 5
+            if problem.functions:                                                             # variable acceleration
+                problem, fired, raw_steps = self.solve_calculus(problem, retrieved_cases or [], trace)
+            elif problem.phases:                                                              # multi-stage motion
+                problem, fired, raw_steps = self.solve_multiphase(problem, retrieved_cases or [], trace)
+            else:
+                problem, fired = self.resolve_constraints(problem, retrieved_cases or [], trace)  # 4a-4d
+                raw_steps = self.search.solve(problem, equations, fired, trace)                   # 5
             steps = self.path_selector.select(raw_steps, trace)                               # 6
             unit_validation = self.validate_units(steps, problem, trace)                      # 7
             if not unit_validation.is_valid:
@@ -93,6 +103,34 @@ class PhysicsReasoner:
             f"Loaded {len(equations)} equations and {len(constraints)} constraints for {chapter}.",
         ))
         return equations
+
+    # ---- phases 4-5 for a function of time
+
+    def solve_calculus(
+        self, problem: ExtractedProblem, retrieved_cases: list[RetrievedCase], trace: list[PhaseTrace],
+    ) -> tuple[ExtractedProblem, list[str], list[SolutionStep]]:
+        """Constraints still come from the wording ("from rest" gives the u an
+        integrated acceleration needs); the solving is SymPy calculus."""
+        state = self.constraints.resolve(problem, retrieved_cases, trace)
+        problem = replace(problem, quantities=state.quantities)
+        steps = self.calculus.solve(problem)
+        trace.append(PhaseTrace.ok(
+            Phase.SYMPY_SOLVING,
+            f"Solved {problem.target} by calculus: {' -> '.join(step.equation_node for step in steps)}.",
+        ))
+        return problem, state.fired, steps
+
+    def solve_multiphase(
+        self, problem: ExtractedProblem, retrieved_cases: list[RetrievedCase], trace: list[PhaseTrace],
+    ) -> tuple[ExtractedProblem, list[str], list[SolutionStep]]:
+        """Wording constraints (e.g. "from rest" -> u of the first phase), then
+        each phase by the SUVAT equations, chained by continuity and totals."""
+        state = self.constraints.resolve(problem, retrieved_cases, trace)
+        problem = replace(problem, quantities=state.quantities)
+        steps = self.multiphase.solve(problem)
+        trace.append(PhaseTrace.ok(Phase.SYMPY_SOLVING,
+                                   f"Solved {problem.target} over {len(problem.phases)} motion phase(s)."))
+        return problem, state.fired, steps
 
     # ---- phase 4
 

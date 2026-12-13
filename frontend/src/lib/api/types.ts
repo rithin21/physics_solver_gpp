@@ -51,6 +51,8 @@ export interface Solution {
     domain_hint: string;
     trigger_phrases: string[];
     quantities: Record<string, Quantity>;
+    /** Variable acceleration: function kind -> expression in t (SI). */
+    functions?: Record<string, string>;
   };
   applied_constraints: string[];
   steps: SolutionStep[];

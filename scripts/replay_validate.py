@@ -21,8 +21,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from calcmate.reasoning.program_executor import ProgramExecutor  # noqa: E402
-
-CANONICAL_SYMBOLS = {"u", "v", "a", "t", "s"}
+from calcmate.symbols import CANONICAL_SYMBOLS  # noqa: E402
 
 
 def iter_cases(paths):
@@ -71,7 +70,7 @@ def main() -> int:
 
         # Structural warnings (non-fatal)
         tsym = case.get("target", {}).get("symbol")
-        if tsym not in CANONICAL_SYMBOLS:
+        if str(tsym).split("@")[0] not in CANONICAL_SYMBOLS:  # "s@2" = phase 2 of a multi-stage case
             warnings.append(f"{label}: non-canonical target symbol {tsym!r}")
         text = (case.get("problem_text") or "").lower()
         for phrase in case.get("trigger_phrases", []):

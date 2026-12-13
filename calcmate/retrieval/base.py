@@ -12,6 +12,21 @@ class CaseRetriever(Protocol):
         ...
 
 
+class VotingRetriever(CaseRetriever, Protocol):
+    """A retriever that can also report a vote over recipe parts (the GNN
+    backend). The case fallback uses the vote to compose a recipe."""
+
+    def vote(self, problem: ExtractedProblem):
+        ...
+
+    def cases_from_vote(self, vote, top_k: int = 3) -> list[RetrievedCase]:
+        ...
+
+
+def is_voting(retriever: object) -> bool:
+    return callable(getattr(retriever, "vote", None)) and callable(getattr(retriever, "cases_from_vote", None))
+
+
 def structural_score(problem: ExtractedProblem, case: RetrievedCase) -> float:
     """Shared knowns + same target + same domain (one point each)."""
     overlap = len(set(problem.quantities) & case.known_symbols)

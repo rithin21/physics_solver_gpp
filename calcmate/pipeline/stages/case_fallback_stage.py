@@ -15,7 +15,7 @@ from calcmate.fallback import CaseFallbackSolver
 from calcmate.models import PhaseTrace, ReasoningResult
 from calcmate.phases import Phase
 from calcmate.pipeline.context import SolveContext
-from calcmate.retrieval import CaseRetriever
+from calcmate.retrieval import CaseRetriever, is_voting
 from calcmate.units import DimensionalVerifier
 
 TOP_K_CASES = 3
@@ -35,10 +35,17 @@ class CaseFallbackStage:
             "Retrieving similar cases to fall back on.",
         ))
 
-        ctx.retrieved_cases = self.retriever.retrieve(problem, top_k=TOP_K_CASES)             # 2
-        ctx.trace.append(PhaseTrace.ok(Phase.RETRIEVAL, f"Retrieved {len(ctx.retrieved_cases)} similar case(s)."))
+        vote = None                                                                            # 2
+        if is_voting(self.retriever):
+            vote = self.retriever.vote(problem)
+            ctx.retrieved_cases = self.retriever.cases_from_vote(vote, top_k=TOP_K_CASES)
+            detail = f"Retrieved {len(ctx.retrieved_cases)} similar case(s). {vote.describe()}"
+        else:
+            ctx.retrieved_cases = self.retriever.retrieve(problem, top_k=TOP_K_CASES)
+            detail = f"Retrieved {len(ctx.retrieved_cases)} similar case(s)."
+        ctx.trace.append(PhaseTrace.ok(Phase.RETRIEVAL, detail))
 
-        result = self.fallback_solver.solve(problem, ctx.retrieved_cases, ctx.trace)           # 5b
+        result = self.fallback_solver.solve(problem, ctx.retrieved_cases, ctx.trace, vote=vote)  # 5b
         if result is None:
             return
 

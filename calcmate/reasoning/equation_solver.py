@@ -21,7 +21,13 @@ SYMPY_SYMBOLS: dict[str, sp.Symbol] = {name: sp.Symbol(name) for name in CANONIC
 # this corpus phrases them. Deliberately excludes "s" and "a", whose signs
 # carry real physical meaning (displacement below the launch point, downward
 # acceleration) and must survive untouched.
-NON_NEGATIVE_SYMBOLS = {"t", "time", "u", "v", "speed", "avg_v", "v1", "v2", "relative_speed"}
+NON_NEGATIVE_SYMBOLS = {
+    "t", "time", "u", "v", "speed", "avg_v", "v1", "v2", "relative_speed",
+    # magnitudes in the projectile / circular / rotational / vector families
+    "u0", "ux", "v_res", "d_res", "radius", "period", "frequency", "omega0", "omega", "arc", "h",
+    # a launch angle is taken in [0, 90] degrees, so the smallest non-negative root
+    "theta",
+}
 
 
 def parse_equation(expression: str) -> sp.Eq:
@@ -41,11 +47,19 @@ def choose_physical_root(symbol: str, roots: list) -> float:
     time ("t = -8 s"). ``t`` and the speeds take the smallest non-negative
     root; signed symbols (``s``, ``a``) keep the first root.
     """
-    numeric = [float(value) for value in roots]
+    # Complex roots ("the ball never reaches that height") are not physical;
+    # with none real the problem has no solution rather than a crash.
+    numeric = [float(value) for value in roots if getattr(value, "is_real", True)]
+    if not numeric:
+        raise ContradictionError(f"No real value of {symbol!r} satisfies the equation.")
     if len(numeric) <= 1:
         return numeric[0]
     if symbol in NON_NEGATIVE_SYMBOLS:
         non_negative = [value for value in numeric if value >= 0]
+        # t = 0 is the trivial root of "when is it back at the start?"
+        positive = [value for value in non_negative if value > 1e-9]
+        if positive:
+            return min(positive)
         if non_negative:
             return min(non_negative)
     return numeric[0]

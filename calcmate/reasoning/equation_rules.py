@@ -20,7 +20,7 @@ class EquationRule(Protocol):
 
 
 class RequiresConstraintRule:
-    """An equation that only holds when a specific constraint fired.
+    """An equation that only holds when one of specific constraints fired.
 
     Most "applicable_when" edges in the graph are informational (eq_v_u_at ->
     constraint_from_rest just documents a common scenario). eq_time_of_flight
@@ -29,17 +29,39 @@ class RequiresConstraintRule:
     happen to be known and fabricates a bogus "t".
     """
 
-    REQUIRED_CONSTRAINT: dict[str, str] = {
-        "eq_time_of_flight": "constraint_free_fall_upward_a_minus_g",
+    # equation -> constraints any ONE of which must have fired
+    REQUIRED_CONSTRAINTS: dict[str, tuple[str, ...]] = {
+        "eq_time_of_flight": ("constraint_free_fall_upward_a_minus_g", "constraint_projectile_a_minus_g"),
     }
 
     @classmethod
-    def required_constraint(cls, equation_id: str) -> str | None:
-        return cls.REQUIRED_CONSTRAINT.get(equation_id)
+    def required_constraints(cls, equation_id: str) -> tuple[str, ...]:
+        return cls.REQUIRED_CONSTRAINTS.get(equation_id, ())
 
     def allows(self, equation_id: str, fired_constraints: set[str], quantities: dict[str, Quantity] | None) -> bool:
-        required = self.required_constraint(equation_id)
-        return required is None or required in fired_constraints
+        required = self.required_constraints(equation_id)
+        return not required or any(c in fired_constraints for c in required)
+
+
+class ReturnsToLaunchHeightRule:
+    """``t = -2*u/a`` is the time to come back to the launch height.
+
+    It is wrong when the projectile lands somewhere else - a known non-zero
+    vertical displacement (launched from a cliff) - and degenerate when the
+    vertical launch velocity is zero (thrown horizontally: it would give
+    t = 0 and a range of 0).
+    """
+
+    EQUATIONS = {"eq_time_of_flight"}
+
+    def allows(self, equation_id: str, fired_constraints: set[str], quantities: dict[str, Quantity] | None) -> bool:
+        if equation_id not in self.EQUATIONS:
+            return True
+        quantities = quantities or {}
+        s, u, h = quantities.get("s"), quantities.get("u"), quantities.get("h")
+        if (s is not None and s.value != 0) or (h is not None and h.value != 0):
+            return False  # lands above/below the launch point (e.g. thrown up from a 50 m tower)
+        return not (u is not None and u.value == 0)
 
 
 class UniformMotionOnlyRule:
@@ -56,11 +78,22 @@ class UniformMotionOnlyRule:
     def allows(self, equation_id: str, fired_constraints: set[str], quantities: dict[str, Quantity] | None) -> bool:
         if equation_id not in self.EQUATIONS:
             return True
-        acceleration = (quantities or {}).get("a")
-        return not (acceleration is not None and acceleration.value != 0)
+        quantities = quantities or {}
+        acceleration = quantities.get("a")
+        if acceleration is not None and acceleration.value != 0:
+            return False
+        if "meta_changing_velocity" in fired_constraints and not (acceleration is not None and acceleration.value == 0):
+            return False  # the wording says the velocity changes
+        # A separate initial velocity (incl. u = 0 "from rest") means the
+        # velocity changes - unless it provably doesn't (a = 0, or u == v).
+        # "From rest to 20 m/s in 10 s, how far?" must not become 20*10.
+        initial, final = quantities.get("u"), quantities.get("v")
+        if initial is not None and not (acceleration is not None and acceleration.value == 0):
+            return final is not None and final.value == initial.value
+        return True
 
 
-DEFAULT_RULES: list[EquationRule] = [RequiresConstraintRule(), UniformMotionOnlyRule()]
+DEFAULT_RULES: list[EquationRule] = [RequiresConstraintRule(), UniformMotionOnlyRule(), ReturnsToLaunchHeightRule()]
 
 
 class EquationGate:

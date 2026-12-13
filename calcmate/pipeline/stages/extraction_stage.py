@@ -16,12 +16,12 @@ class ExtractionStage:
         self.extractor = extractor
 
     def run(self, ctx: SolveContext) -> None:
-        problem = self.extractor.extract(ctx.text)
+        problem = self.extractor.extract(ctx.text)#fn1
         ctx.trace.append(PhaseTrace.ok(
             Phase.EXTRACTION,
             f"Extracted knowns {sorted(problem.quantities)} and target {problem.target}.",
         ))
-        ctx.problem = self._to_si(problem, ctx.trace)
+        ctx.problem = self._to_si(problem, ctx.trace)#fn2
 
     @staticmethod
     def _to_si(problem: ExtractedProblem, trace: list[PhaseTrace]) -> ExtractedProblem:

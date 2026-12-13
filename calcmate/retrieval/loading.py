@@ -27,6 +27,10 @@ def case_from_dict(data: dict) -> RetrievedCase:
         solution_steps=list(data.get("solution_steps", []) or []),
         final_answer=dict(data.get("final_answer", {}) or {}),
         reasoning_program=list(data.get("reasoning_program", []) or []),
+        functions={kind: (spec.get("expression", "") if isinstance(spec, dict) else str(spec))
+                   for kind, spec in (data.get("functions") or {}).items()},
+        phases=[{k: ((v["value"], v["unit"]) if isinstance(v, dict) else v) for k, v in p.items()}
+                for p in (data.get("phases") or [])],
     )
 
 

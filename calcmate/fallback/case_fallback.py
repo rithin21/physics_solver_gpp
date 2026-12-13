@@ -2,7 +2,13 @@
 
 Only engaged after the graph solver fails. Candidates are the retrieved
 cases first, then each top case's node2vec structural neighbours (cases
-that weren't a direct text match but are solved the same way). A case
+that weren't a direct text match but are solved the same way).
+
+With the GNN backend there is a vote over recipe parts: the solver first
+tries to *compose* a recipe from it (calcmate.gnn.compose - the app's own
+constraint resolution and forward chaining, so the recipe may be one no
+case has), then borrows from the voted neighbour cases in attention order
+instead of the node2vec expansion. A case
 lends its equation and, if this problem's text corroborates them, its
 implied values. The graph stays authoritative whenever it can solve a
 problem; this is a safety net, and it always reports which case it used.
@@ -33,11 +39,22 @@ class FallbackResult:
     steps: list[SolutionStep]
     source_case_id: str
     applied_constraints: list[str]
+    # GNN composition only: the equation chain built, and the voted
+    # constraints used beyond what the text states (flagged mode).
+    composed_chain: tuple[str, ...] = ()
+    assumptions: tuple = ()
 
 
 class CaseFallbackSolver:
-    def __init__(self, graph: PhysicsKnowledgeGraph, cases_by_id: dict[str, dict] | None = None) -> None:
+    def __init__(
+        self,
+        graph: PhysicsKnowledgeGraph,
+        cases_by_id: dict[str, dict] | None = None,
+        assumption_mode: str = "strict",
+    ) -> None:
         self.graph = graph
+        self.assumption_mode = assumption_mode
+        self._composer = None  # built on first GNN vote
         self.cases_by_id = (
             cases_by_id if cases_by_id is not None else {case["case_id"]: case for case in load_all_cases()}
         )
@@ -48,8 +65,15 @@ class CaseFallbackSolver:
         problem: ExtractedProblem,
         retrieved_cases: list[RetrievedCase],
         trace: list[PhaseTrace],
+        vote=None,
     ) -> FallbackResult | None:
-        candidate_ids = self.candidate_case_ids(retrieved_cases)
+        if vote is not None:
+            composed = self._compose(problem, vote, trace)
+            if composed is not None:
+                return composed
+            candidate_ids = [n.case_id for n in vote.neighbours if n.case_id in self.cases_by_id]
+        else:
+            candidate_ids = self.candidate_case_ids(retrieved_cases)
         for case_id in candidate_ids:
             case = self.cases_by_id[case_id]
             if case.get("unknown") != problem.target:
@@ -88,6 +112,36 @@ class CaseFallbackSolver:
                 add(neighbour_id)
         return ordered
 
+    # ---- composing a recipe from a GNN vote
+
+    def _compose(self, problem: ExtractedProblem, vote, trace: list[PhaseTrace]) -> FallbackResult | None:
+        from calcmate.gnn.compose import RecipeComposer
+
+        if self._composer is None:
+            self._composer = RecipeComposer(self.graph, mode=self.assumption_mode)
+        recipe = self._composer.compose(problem, vote.part_scores, vote.constraint_ids)
+        if recipe is None:
+            trace.append(PhaseTrace.blocked(
+                Phase.CASE_FALLBACK,
+                f"Could not compose a verified recipe from the GNN vote ({self.assumption_mode} mode); "
+                "trying the voted cases' own methods.",
+            ))
+            return None
+        detail = f"Composed a recipe from the GNN vote: {' -> '.join(recipe.chain)}"
+        if recipe.assumptions:
+            detail += "; ASSUMED (not stated in the text): " + ", ".join(
+                f"{a.symbol} = {a.value:g} via {a.constraint_id} (vote {a.vote:.2f})" for a in recipe.assumptions
+            )
+        trace.append(PhaseTrace.ok(Phase.CASE_FALLBACK, detail + "."))
+        source = vote.neighbours[0].case_id if vote.neighbours else "gnn_vote"
+        return FallbackResult(
+            steps=recipe.steps,
+            source_case_id=source,
+            applied_constraints=recipe.applied_constraints,
+            composed_chain=tuple(recipe.chain),
+            assumptions=tuple(recipe.assumptions),
+        )
+
     # ---- trying one case
 
     def _try_case(self, problem: ExtractedProblem, case: dict) -> FallbackResult | None:
@@ -122,8 +176,8 @@ class CaseFallbackSolver:
             return None
         # An equation only valid under a specific constraint must not become
         # usable just because a similar case happened to use it.
-        required = RequiresConstraintRule.required_constraint(equation_id)
-        if required is not None and not self._constraints_corroborated(problem, [required]):
+        required = RequiresConstraintRule.required_constraints(equation_id)
+        if required and not any(self._constraints_corroborated(problem, [c]) for c in required):
             return None
         symbols = set(attrs["symbols"])
         if target not in symbols:

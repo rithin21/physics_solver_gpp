@@ -29,6 +29,15 @@ class ExtractedProblem:
     target: str
     trigger_phrases: list[str] = field(default_factory=list)
     domain_hint: str = "kinematics"
+    # Variable acceleration: a quantity given as a function of time, by kind
+    # ("position" | "velocity" | "acceleration") -> expression in t, in SI
+    # ("3*t**2 - 12*t + 9"). Solved by reasoning/calculus.py, not by the
+    # algebraic forward chaining.
+    functions: dict[str, str] = field(default_factory=dict)
+    # Multi-stage motion: one dict per phase, symbol -> (value, unit) over
+    # u, v, a, t, s, plus flags "constant" (a = 0) and "stops" (v = 0).
+    # Solved by reasoning/multiphase.py.
+    phases: list[dict] = field(default_factory=list)
 
     def to_jsonable(self) -> dict[str, Any]:
         return {
@@ -36,6 +45,8 @@ class ExtractedProblem:
             "target": self.target,
             "domain_hint": self.domain_hint,
             "trigger_phrases": self.trigger_phrases,
+            "functions": dict(self.functions),
+            "phases": [dict(p) for p in self.phases],
             "quantities": {
                 key: {
                     "symbol": quantity.symbol,
@@ -83,6 +94,10 @@ class RetrievedCase:
     # Optional decomposition of ``score`` into its hybrid components, populated
     # by retrievers that fuse semantic and structural signals.
     score_breakdown: dict[str, float] = field(default_factory=dict)
+    # Variable-acceleration cases: function kind -> expression in t (SI).
+    functions: dict[str, str] = field(default_factory=dict)
+    # Multi-stage cases: phases as in ExtractedProblem.phases.
+    phases: list[dict] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
