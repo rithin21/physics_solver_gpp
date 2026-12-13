@@ -30,18 +30,13 @@ from calcmate.cases.corpus import case_recipe  # noqa: E402
 from calcmate.cases.eval_sets import EVAL_DIR, load_cases_arg, load_eval_sets, query_to_problem, recipe_key  # noqa: E402
 from calcmate.config import CASE_GNN_PATH, Settings  # noqa: E402
 from calcmate.gnn.compose import RecipeComposer  # noqa: E402
-from calcmate.gnn.training import (  # noqa: E402
-    QueryCache,
-    _problems,
-    pool_bank,
-    query_ids_for,
-    retriever_votes,
-    score_votes,
-    similarity_votes,
-)
+from calcmate.gnn.baselines import retriever_votes, similarity_votes  # noqa: E402
+from calcmate.gnn.metrics import score_votes  # noqa: E402
+from calcmate.gnn.query_cache import QueryCache, problems_for, query_ids_for  # noqa: E402
+from calcmate.gnn.training import pool_bank  # noqa: E402
 from calcmate.gnn.voter import CaseVoter  # noqa: E402
 from calcmate.knowledge import load_default_graph  # noqa: E402
-from calcmate.models import ExtractedProblem, Quantity  # noqa: E402
+from calcmate.models import ExtractedProblem  # noqa: E402
 from calcmate.pipeline import CalcMatePipeline  # noqa: E402
 from calcmate.reasoning.constraints import constraint_implies  # noqa: E402
 from calcmate.retrieval import TfidfCaseRetriever  # noqa: E402
@@ -70,7 +65,7 @@ def section_a(voter: CaseVoter, cache: QueryCache, test_ids: set[str]) -> None:
             "kNN semantic": similarity_votes(bank, cache, qids, 0.0, 1.0),
             "kNN fused 0.5/0.5": similarity_votes(bank, cache, qids, 0.5, 0.5),
             "TF-IDF (current)": retriever_votes(bank, cache, qids, tfidf),
-            "GNN": voter.vote_many(*_problems(cache, qids, bank)),
+            "GNN": voter.vote_many(*problems_for(cache, qids, bank)),
         }
         print(f"  [{kind}]")
         for name, votes in rows.items():
@@ -103,7 +98,7 @@ def section_b(voter: CaseVoter, cache: QueryCache, cases: list[dict], graph) -> 
             qids = query_ids_for(cache, member_ids, (kind,))
             if not qids:
                 continue
-            votes = sub_voter.vote_many(*_problems(cache, qids, bank))
+            votes = sub_voter.vote_many(*problems_for(cache, qids, bank))
             for qid, vote in zip(qids, votes):
                 query = cache.by_id[qid]
                 case = next(c for c in members if c["case_id"] == query["case_id"])

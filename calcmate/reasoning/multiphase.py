@@ -53,6 +53,20 @@ def phase_si(phase: dict) -> dict[str, float]:
     return out
 
 
+# the multiphase_relation that produces each whole-motion target
+FINAL_RELATION = {"s_total": "phase_total_distance", "t_total": "phase_total_time", "speed": "phase_average_speed"}
+
+
+def phase_kind(phase: dict) -> str:
+    """"constant" (a = 0), "stops" (ends at rest) or "accelerating"."""
+    return "constant" if phase.get("constant") else "stops" if phase.get("stops") else "accelerating"
+
+
+def final_relation(target: str) -> str:
+    """The relation that yields ``target`` ("s_total" -> phase_total_distance; "s@2" -> phase_continuity)."""
+    return FINAL_RELATION.get(parse_target(target)[0], "phase_continuity")
+
+
 def parse_target(target: str) -> tuple[str, int | None]:
     if "@" in target:
         symbol, k = target.split("@", 1)

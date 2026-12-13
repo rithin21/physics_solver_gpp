@@ -82,18 +82,22 @@ calcmate/
   symbols.py                UNIT_BY_SYMBOL, SYMBOL_DIMENSIONS, symbol aliases
   text_patterns.py          inflection-tolerant phrase -> regex
   extraction/               phase 1   llm_extractor -> normalizer -> recovery rules
-  reasoning/                phases 3-7 reasoner (facade) + one module per step
+  reasoning/                phases 3-7 reasoner (facade/template method) + one module per step
+  reasoning/engines.py      SolvingEngine strategies (Algebraic / Calculus / MultiPhase): solve() + structure()
   reasoning/calculus.py     variable acceleration: ExtractedProblem.functions (x/v/a as a function of t) -> SymPy diff/integrate/roots
   reasoning/multiphase.py   multi-stage motion: ExtractedProblem.phases -> SUVAT per phase + continuity + totals
+  reasoning/program_executor.py  reasoning-program VM; one handler per opcode in ProgramExecutor.OPS
   retrieval/                phase 2   tfidf / faiss / memory / gnn + factory
-  fallback/                 phase 5b  CaseFallbackSolver
+  fallback/                 phase 5b  CaseFallbackSolver (coordinator) + candidates / borrowing / composing
   narration/                phase 8   Narrator chain (LLM -> template), unresolved text
   units/                    conversion (1b, 7b), validation + verification (7, 5c)
   knowledge/                PhysicsKnowledgeGraph
   cases/                    corpus loading (both schemas), case_recipe(), eval sets, similarity graph, node2vec, WL case graph
   wl_graph.py, wl.py        problem/case -> WL structure map (built by the app's own constraint + chaining code) -> WL kernel
   embeddings/               node features: structural (WL) + semantic (sentence model) + fusion
-  gnn/                      case GNN: GAT (gat.py), attention kNN vote on recipe parts (vote.py), deterministic RecipeComposer (compose.py)
+  gnn/                      case GNN: GAT (gat.py), attention kNN vote on recipe parts (vote.py), deterministic RecipeComposer (compose.py),
+                            voter.py (runtime), training.py / query_cache.py / baselines.py / metrics.py (offline)
+  question_import/          free-text dataset -> verified v2 cases (text, assignment, stages, calculus_text, solving, case_builder, converter routes, splits)
   persistence/              AttemptLogger (phase 9), AttemptStore (API analytics)
   llm/                      build_lm / build_program / parse_json_object
   experimental/             LLM planner + LLM fallback - NOT wired into the pipeline
@@ -125,6 +129,8 @@ frontend/src/
    - **7b. Output unit conversion** (`pipeline/stages/output_unit_stage.py`) — converts the already-verified SI answer to the unit the question asked for (`units.parse_requested_unit`), from the full-precision `raw_value`. Never re-derives it.
 8. **Narration** (`narration/narrator.py`) — Layer 3. `Narrator` is a chain: `LLMNarration` (if a key is set and the DSPy narrator is enabled) then `TemplateNarration`. The LLM gets only the verified payload (`narration/payload.py`); its text is rejected if it fails `is_faithful`, and any LLM exception also falls through to the template — narration can never fail a request.
 9. **Output + logging** (`pipeline/stages/logging_stage.py`) — records an `AttemptLog` through the `AttemptLogger` protocol (`NoopAttemptLogger` today; `PostgresAttemptLogger` defines the contract, see `schema/postgres.sql`).
+
+Adding a new *shape* of problem = a new `SolvingEngine` in `reasoning/engines.py` (it supplies both `solve` and `structure`, so the WL maps follow automatically) + any graph relations it needs. Diagrams of all of this: `docs/ARCHITECTURE.md`.
 
 Every phase appends a `PhaseTrace` (use `PhaseTrace.ok/blocked/skipped`) to `SolveContext.trace`, which becomes `Solution.phase_trace`.
 

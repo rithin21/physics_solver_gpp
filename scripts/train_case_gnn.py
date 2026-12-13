@@ -21,15 +21,10 @@ from calcmate.cases.wl_case_graph import save_case_graph
 from calcmate.config import CASE_GNN_PATH, WL_CASE_GRAPH_PATH
 from calcmate.gnn.features import CaseBank
 from calcmate.gnn.parts import PartVocabulary
-from calcmate.gnn.training import (
-    QueryCache,
-    _problems,
-    pool_bank,
-    query_ids_for,
-    score_votes,
-    similarity_votes,
-    train_gnn,
-)
+from calcmate.gnn.baselines import similarity_votes
+from calcmate.gnn.metrics import score_votes
+from calcmate.gnn.query_cache import QueryCache, problems_for, query_ids_for
+from calcmate.gnn.training import pool_bank, train_gnn
 from calcmate.gnn.vote import GNNConfig
 from calcmate.gnn.voter import CaseVoter
 from calcmate.knowledge import load_default_graph
@@ -98,7 +93,7 @@ def main() -> None:
             for kind in KINDS:
                 vids = query_ids_for(cache, set(fold), (kind,))
                 results.setdefault(name, {}).setdefault(kind, []).append(
-                    score_votes(voter.vote_many(*_problems(cache, vids, pool)), cache, vids, pool))
+                    score_votes(voter.vote_many(*problems_for(cache, vids, pool)), cache, vids, pool))
         print(f"fold {f + 1}/5 done ({time.time() - t0:.0f}s)")
 
     print("\n5-fold CV (mean over folds)")

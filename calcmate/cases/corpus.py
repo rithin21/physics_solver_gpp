@@ -36,30 +36,43 @@ def normalize_case(data: dict) -> dict:
     normalized.setdefault("domain", data.get("chapter", "kinematics"))
     normalized["known_symbols"] = sorted(givens)
     normalized["unknown"] = target.get("symbol", "")
-    normalized["equations_used"] = [op["equation"] for op in program if op.get("op") == "solve_equation"]
-    if any(op.get("op") == "multiphase" for op in program):
-        # one part per phase kind, plus the relation that produces the target
-        kinds = ["phase_constant" if p.get("constant") else "phase_stops" if p.get("stops") else "phase_accelerating"
-                 for p in data.get("phases") or []]
-        symbol = target.get("symbol", "").split("@")[0]
-        final = {"s_total": "phase_total_distance", "t_total": "phase_total_time", "speed": "phase_average_speed"}
-        normalized["equations_used"] += kinds + [final.get(symbol, "phase_continuity")]
-    if any(op.get("op") == "calculus" for op in program):
-        # the calculus relations the case's functions + target need, as recipe parts
-        from calcmate.reasoning.calculus import plan
-
-        known = set(givens) | {"u"}  # u may come from a constraint ("from rest"); parts only
-        try:
-            normalized["equations_used"] += [s.relation for s in plan(set(data.get("functions") or {}), known,
-                                                                      target.get("symbol", ""))]
-        except Exception:  # noqa: BLE001 - an unplannable case keeps the ops it states
-            pass
+    normalized["equations_used"] = _relations_used(data, program, givens, target.get("symbol", ""))
     normalized["constraints_fired"] = [op["constraint"] for op in program if op.get("op") == "apply_constraint"]
     normalized["law_nodes"] = [op["law"] for op in program if op.get("op") == "identify_law"]
     # v2 states constraints by id and lets the graph supply what they imply,
     # so there is no per-case implied-value map to carry over.
     normalized.setdefault("implied_values", {})
     return normalized
+
+
+def _relations_used(data: dict, program: list[dict], givens: dict, target: str) -> list[str]:
+    """The relations a v2 case's program uses, as recipe parts: its equations,
+    plus what a "multiphase" or "calculus" op stands for."""
+    ops = {op.get("op") for op in program}
+    used = [op["equation"] for op in program if op.get("op") == "solve_equation"]
+    if "multiphase" in ops:
+        used += _multiphase_relations(data.get("phases") or [], target)
+    if "calculus" in ops:
+        used += _calculus_relations(set(data.get("functions") or {}), set(givens), target)
+    return used
+
+
+def _multiphase_relations(phases: list[dict], target: str) -> list[str]:
+    """One part per phase kind, plus the relation that produces the target."""
+    from calcmate.reasoning.multiphase import final_relation, phase_kind
+
+    return [f"phase_{phase_kind(p)}" for p in phases] + [final_relation(target)]
+
+
+def _calculus_relations(functions: set[str], givens: set[str], target: str) -> list[str]:
+    """The calculus relations the case's functions + target need."""
+    from calcmate.reasoning.calculus import plan
+
+    known = givens | {"u"}  # u may come from a constraint ("from rest"); parts only
+    try:
+        return [s.relation for s in plan(functions, known, target)]
+    except Exception:  # noqa: BLE001 - an unplannable case keeps the ops it states
+        return []
 
 
 def load_all_cases(paths: list[Path] | None = None, directories: list[Path] | None = None) -> list[dict]:
