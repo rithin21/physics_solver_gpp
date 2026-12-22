@@ -1,0 +1,5 @@
+external split: test 128 (of 128 listed)
+738 cases, 125 recipes
+test fold: 128   cv folds: [122, 122, 122, 122, 122]
+queries: {'clean': 738, 'drop_given': 454, 'paraphrase': 489}   paraphrases that hide a constraint from the app: 488
+written to data/eval_steps/step1_text

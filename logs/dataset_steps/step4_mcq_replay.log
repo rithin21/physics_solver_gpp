@@ -1,0 +1,8 @@
+======================================================================
+REPLAY VALIDATION  |  files: 1  cases: 1421
+  PASSED: 1421    FAILED: 0    WARNINGS: 0
+======================================================================
+
+COVERAGE by grade: {'10': 1203, '11': 21, '12': 170, '7': 27}
+COVERAGE by concept: {'relative_motion': 22, 'speed_velocity': 76, 'vectors': 5, 'constant_acceleration_equations': 748, 'free_fall': 255, 'acceleration': 106, 'motion_graphs': 23, 'distance_displacement': 25, 'projectile': 95, 'motion_basics': 11, 'circular_motion': 17, 'rotational_kinematics': 38}
+COVERAGE by difficulty: {'hard': 191, 'medium': 1203, 'easy': 27}

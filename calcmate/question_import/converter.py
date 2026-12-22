@@ -20,11 +20,13 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import Callable
 
+from calcmate.question_import.answers import expand_row
 from calcmate.question_import.assignment import TARGETS, candidates, families_for
 from calcmate.question_import.calculus_text import calculus_problem
 from calcmate.question_import.case_builder import build_case
-from calcmate.question_import.solving import matches, matches_magnitude, reference_solver
+from calcmate.question_import.solving import UNSTATED_G, gravity_used, matches, matches_magnitude, reference_solver
 from calcmate.question_import.stages import phase_problem
+from calcmate.question_import.symbolic import convert_symbolic
 from calcmate.question_import.text import classify_unit, mentions, normalize_text
 from calcmate.units import to_si
 
@@ -125,6 +127,20 @@ ROUTES: list[Callable[[Question], dict | None]] = [
 ]
 
 
+def convert_row_all(row: dict, split: bool = True, recover: bool = True, mcq: bool = True,
+                    symbolic: bool = True) -> list[dict]:
+    """Every sub-question of a row (see answers.expand_row), each converted;
+    a question whose answer is a formula goes to symbolic.convert_symbolic.
+
+    -> [{"status": ..., "row": <row id>, ["case": ...]}, ...]; a row with no
+    sub-question gives one skip result."""
+    subs, reason = expand_row(row, split=split, recover=recover, mcq=mcq)
+    if not subs:
+        result = convert_symbolic(row) if symbolic and row.get("question_format") == "free_response" else None
+        return [{**(result or {"status": reason}), "row": row["id"]}]
+    return [{**convert_row(sub), "row": row["id"]} for sub in subs]
+
+
 def convert_row(row: dict) -> dict:
     """-> {"status": "ok", "case": {...}} or {"status": "<skip reason>"}."""
     question = screen(row)
@@ -175,12 +191,26 @@ def _try_family(q: Question, family: str) -> dict | None:
                       for i, c in enumerate(choice) if c[1][0]}
             expected = q.expected_si(target)
             solved = solver.solve(q.text, givens, target)
-            if solved and (matches(solved.value, expected) or matches_magnitude(solved.value, expected, target, solved.fired)):
+            if solved and not _reproduces(q, solved, expected, target) and "g" not in givens \
+                    and gravity_used(solved.fired):
+                # the answer may use g = 10 (or 9.81) without saying so: re-solve with it, same tight match
+                for g in UNSTATED_G:
+                    alt_givens = {**givens, "g": (g, "m/s^2")}
+                    alt = solver.solve(q.text, alt_givens, target)
+                    if alt and _reproduces(q, alt, expected, target):
+                        givens, solved = alt_givens, alt
+                        break
+            if solved and _reproduces(q, solved, expected, target):
                 best_score = score
                 found_matches.append((target_rank, givens, target, solved))
     if not found_matches:
         return None
     return _pick_unambiguous(q, found_matches, solver.graph)
+
+
+def _reproduces(q: Question, solved, expected: float, target: str) -> bool:
+    return (matches(solved.value, expected, solved.fired, q.expected_raw)
+            or matches_magnitude(solved.value, expected, target, solved.fired, q.text, q.expected_raw))
 
 
 def _pick_unambiguous(q: Question, found_matches: list, graph) -> dict:

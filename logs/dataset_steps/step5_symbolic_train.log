@@ -1,0 +1,30 @@
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|##########| 103/103 [00:00<00:00, 1019.85it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+features ready: 1432 cases, 3370 queries (112s)
+fold 1/5 done (327s)
+fold 2/5 done (526s)
+fold 3/5 done (727s)
+fold 4/5 done (932s)
+fold 5/5 done (1132s)
+
+5-fold CV (mean over folds)
+  [clean]
+    1-NN WL                recipe@1 0.926  parts 0.946  cue nan
+    kNN WL                 recipe@1 0.921  parts 0.943  cue nan
+    kNN semantic           recipe@1 0.420  parts 0.400  cue nan
+    kNN fused (0.5/0.5)    recipe@1 0.908  parts 0.931  cue nan
+    gnn                    recipe@1 0.913  parts 0.936  cue nan
+  [drop_given]
+    1-NN WL                recipe@1 0.244  parts 0.246  cue nan
+    kNN WL                 recipe@1 0.297  parts 0.284  cue nan
+    kNN semantic           recipe@1 0.361  parts 0.333  cue nan
+    kNN fused (0.5/0.5)    recipe@1 0.585  parts 0.512  cue nan
+    gnn                    recipe@1 0.692  parts 0.708  cue nan
+  [paraphrase]
+    1-NN WL                recipe@1 0.296  parts 0.313  cue 0.330
+    kNN WL                 recipe@1 0.313  parts 0.332  cue 0.344
+    kNN semantic           recipe@1 0.464  parts 0.424  cue 0.875
+    kNN fused (0.5/0.5)    recipe@1 0.669  parts 0.558  cue 0.723
+    gnn                    recipe@1 0.777  parts 0.800  cue 0.900
+
+saved data/cases/steps/case_gnn_step5_symbolic.pt and data/cases/steps/wl_case_graph_step5_symbolic.json: trained on non-test cases (1156), 140 epochs (1362s)

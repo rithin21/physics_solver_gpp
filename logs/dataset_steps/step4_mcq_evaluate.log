@@ -1,0 +1,106 @@
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|##########| 103/103 [00:00<00:00, 1517.92it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+ready (96s): model trained on non-test, 1147 cases
+
+[A] retrieval on the held-out test fold
+  [clean]
+    1-NN WL            n=274  recipe@1 0.982  parts 0.985  hidden-constraint recall   -  
+    kNN WL             n=274  recipe@1 0.974  parts 0.982  hidden-constraint recall   -  
+    kNN semantic       n=274  recipe@1 0.562  parts 0.504  hidden-constraint recall   -  
+    kNN fused 0.5/0.5  n=274  recipe@1 0.967  parts 0.971  hidden-constraint recall   -  
+    TF-IDF (current)   n=274  recipe@1 0.781  parts 0.803  hidden-constraint recall   -  
+    GNN                n=274  recipe@1 0.978  parts 0.982  hidden-constraint recall   -  
+  [drop_given]
+    1-NN WL            n=195  recipe@1 0.195  parts 0.195  hidden-constraint recall   -  
+    kNN WL             n=195  recipe@1 0.282  parts 0.231  hidden-constraint recall   -  
+    kNN semantic       n=195  recipe@1 0.508  parts 0.421  hidden-constraint recall   -  
+    kNN fused 0.5/0.5  n=195  recipe@1 0.646  parts 0.538  hidden-constraint recall   -  
+    TF-IDF (current)   n=195  recipe@1 0.713  parts 0.692  hidden-constraint recall   -  
+    GNN                n=195  recipe@1 0.764  parts 0.764  hidden-constraint recall   -  
+  [paraphrase]
+    1-NN WL            n=182  recipe@1 0.286  parts 0.291  hidden-constraint recall 0.330 (n=182)
+    kNN WL             n=182  recipe@1 0.308  parts 0.319  hidden-constraint recall 0.335 (n=182)
+    kNN semantic       n=182  recipe@1 0.593  parts 0.484  hidden-constraint recall 0.824 (n=182)
+    kNN fused 0.5/0.5  n=182  recipe@1 0.676  parts 0.560  hidden-constraint recall 0.654 (n=182)
+    TF-IDF (current)   n=182  recipe@1 0.769  parts 0.786  hidden-constraint recall 0.841 (n=182)
+    GNN                n=182  recipe@1 0.824  parts 0.830  hidden-constraint recall 0.868 (n=182)
+
+[B] novel recipes: leave-one-recipe-out (composer must rebuild a recipe no remaining case has)
+  [clean] queries: 1421
+    flagged: different recipe                43
+    flagged: none                            301
+    flagged: rebuilt (text alone)            1077
+    strict: different recipe                 13
+    strict: none                             301
+    strict: rebuilt (text alone)             1107
+  [paraphrase] queries: 898
+    flagged: different recipe                56
+    flagged: none                            708
+    flagged: rebuilt (text alone)            34
+    flagged: rebuilt (with assumptions)      100
+    strict: different recipe                 55
+    strict: none                             808
+    strict: rebuilt (text alone)             35
+  (342s)
+
+[C] end-to-end pipeline (schema-v2 questions, own case removed from the pool)
+  TF-IDF (current)
+    clean                    n=1421 graph 1420 fallback 0    WRONG 0   near(<=3%) 1   unresolved 0    errors 0
+    clean (test fold)        n=274  graph 274  fallback 0    WRONG 0   near(<=3%) 0   unresolved 0    errors 0
+    drop_given               n=1024 graph 86   fallback 0    WRONG 29  near(<=3%) 14  unresolved 895  errors 0
+    drop_given (test fold)   n=195  graph 12   fallback 0    WRONG 1   near(<=3%) 2   unresolved 180  errors 0
+    paraphrase               n=898  graph 51   fallback 0    WRONG 53  near(<=3%) 1   unresolved 793  errors 0
+    paraphrase (test fold)   n=182  graph 6    fallback 0    WRONG 16  near(<=3%) 0   unresolved 160  errors 0
+      ! ds_kin_00064_a#paraphrase: got -0.2507 m/s^2, expected 6.87179 m/s^2
+      ! ds_kin_00093_c#drop_u: got 7.8246 s, expected 8.91127 s
+      ! ds_kin_00229_a#paraphrase: got -0.2507 m/s^2, expected 6.87179 m/s^2
+      ! ds_kin_00345_c#drop_t: got 34.641 m/s, expected 19.6122 m/s
+      ! ds_kin_00705#drop_t: got 0.0 m, expected 15 m
+      ! ds_kin_00808_p1#drop_t: got -30.0 m/s, expected 10 m/s
+      ! ds_kin_00808_p2#drop_g: got -19.0 m/s, expected -20 m/s
+      ! ds_kin_00861_p3#paraphrase: got 1200.0 m, expected 600 m
+      ! ds_kin_00919#drop_u: got 120.0 m, expected 80 m
+      ! ds_kin_00923_ii#paraphrase: got 320.0 m, expected 160 m
+      ! ds_kin_00983_p2#paraphrase: got 1800.0 m, expected 900 m
+      ! ds_kin_01006_p1#drop_g: got -4.6 m/s, expected -5 m/s
+Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|##########| 103/103 [00:00<00:00, 2439.64it/s]
+  GNN strict
+    clean                    n=1421 graph 1420 fallback 0    WRONG 0   near(<=3%) 1   unresolved 0    errors 0
+    clean (test fold)        n=274  graph 274  fallback 0    WRONG 0   near(<=3%) 0   unresolved 0    errors 0
+    drop_given               n=1024 graph 86   fallback 0    WRONG 29  near(<=3%) 14  unresolved 895  errors 0
+    drop_given (test fold)   n=195  graph 12   fallback 0    WRONG 1   near(<=3%) 2   unresolved 180  errors 0
+    paraphrase               n=898  graph 51   fallback 0    WRONG 53  near(<=3%) 1   unresolved 793  errors 0
+    paraphrase (test fold)   n=182  graph 6    fallback 0    WRONG 16  near(<=3%) 0   unresolved 160  errors 0
+      ! ds_kin_00064_a#paraphrase: got -0.2507 m/s^2, expected 6.87179 m/s^2
+      ! ds_kin_00093_c#drop_u: got 7.8246 s, expected 8.91127 s
+      ! ds_kin_00229_a#paraphrase: got -0.2507 m/s^2, expected 6.87179 m/s^2
+      ! ds_kin_00345_c#drop_t: got 34.641 m/s, expected 19.6122 m/s
+      ! ds_kin_00705#drop_t: got 0.0 m, expected 15 m
+      ! ds_kin_00808_p1#drop_t: got -30.0 m/s, expected 10 m/s
+      ! ds_kin_00808_p2#drop_g: got -19.0 m/s, expected -20 m/s
+      ! ds_kin_00861_p3#paraphrase: got 1200.0 m, expected 600 m
+      ! ds_kin_00919#drop_u: got 120.0 m, expected 80 m
+      ! ds_kin_00923_ii#paraphrase: got 320.0 m, expected 160 m
+      ! ds_kin_00983_p2#paraphrase: got 1800.0 m, expected 900 m
+      ! ds_kin_01006_p1#drop_g: got -4.6 m/s, expected -5 m/s
+  GNN flagged
+    clean                    n=1421 graph 1420 fallback 0    WRONG 0   near(<=3%) 1   unresolved 0    errors 0
+    clean (test fold)        n=274  graph 274  fallback 0    WRONG 0   near(<=3%) 0   unresolved 0    errors 0
+    drop_given               n=1024 graph 86   fallback 2    WRONG 45  near(<=3%) 14  unresolved 877  errors 0
+    drop_given (test fold)   n=195  graph 12   fallback 1    WRONG 8   near(<=3%) 2   unresolved 172  errors 0
+    paraphrase               n=898  graph 51   fallback 477  WRONG 66  near(<=3%) 4   unresolved 300  errors 0
+    paraphrase (test fold)   n=182  graph 6    fallback 97   WRONG 16  near(<=3%) 0   unresolved 63   errors 0
+      ! ds_kin_00064_a#paraphrase: got -0.2507 m/s^2, expected 6.87179 m/s^2
+      ! ds_kin_00093_c#drop_u: got 7.8246 s, expected 8.91127 s
+      ! ds_kin_00229_a#paraphrase: got -0.2507 m/s^2, expected 6.87179 m/s^2
+      ! ds_kin_00345_c#drop_t: got 34.641 m/s, expected 19.6122 m/s
+      ! ds_kin_00705#drop_t: got 0.0 m, expected 15 m
+      ! ds_kin_00705#paraphrase: got 15.9 m, expected 15 m via ds_kin_01006_p3
+      ! ds_kin_00808_p1#drop_t: got -30.0 m/s, expected 10 m/s
+      ! ds_kin_00808_p1#paraphrase: got 10.4 m/s, expected 10 m/s via ds_kin_00808_p2
+      ! ds_kin_00808_p2#drop_g: got -19.0 m/s, expected -20 m/s
+      ! ds_kin_00808_p2#paraphrase: got -19.0 m/s, expected -20 m/s via ds_kin_00808_p1
+      ! ds_kin_00861_p3#paraphrase: got 1200.0 m, expected 600 m
+      ! ds_kin_00865_p1#drop_u: got -8.0 m/s, expected -2 m/s via ds_kin_00896
+
+done (917s)

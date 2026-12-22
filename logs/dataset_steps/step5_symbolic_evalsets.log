@@ -1,0 +1,5 @@
+external split: test 276 (of 276 listed)
+1432 cases, 191 recipes
+test fold: 276   cv folds: [232, 231, 231, 231, 231]
+queries: {'clean': 1432, 'drop_given': 1035, 'paraphrase': 903}   paraphrases that hide a constraint from the app: 890
+written to data/eval_steps/step5_symbolic

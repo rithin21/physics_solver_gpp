@@ -1,0 +1,5 @@
+external split: test 270 (of 270 listed)
+1407 cases, 188 recipes
+test fold: 270   cv folds: [228, 228, 227, 227, 227]
+queries: {'clean': 1407, 'drop_given': 1015, 'paraphrase': 895}   paraphrases that hide a constraint from the app: 882
+written to data/eval_steps/step3_triage

@@ -75,6 +75,8 @@ def build_case(row: dict, text: str, givens: Givens, target: str, answer_unit: s
                    "origin": row.get("origin"), "dataset_answer": [row["answer_value"], row.get("answer_unit")],
                    "matching_recipes": n_recipes},
     }
+    if row.get("answer_source"):  # recovered from the answer text / one part of a multi-part question
+        case["source"].update({"row": row["source_row"], "answer_source": row["answer_source"], "part": row.get("part")})
     if phases:
         case["phases"] = [{k: ({"value": v[0], "unit": v[1]} if isinstance(v, tuple) else v) for k, v in p.items()}
                           for p in phases]

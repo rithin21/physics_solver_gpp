@@ -59,10 +59,11 @@ EXPLICIT = {"t1": "t1", "t2": "t2", "u": "u", "v": "v", "a": "a", "t": "t", "s":
 
 
 def classify_unit(unit: str) -> tuple[str, str] | None:
-    u = normalize_text(unit or "").strip().lower().replace(" ", "")
-    for pattern, canon, cls in UNIT_LOOKUP:
-        if pattern.match(u):
-            return canon, cls
+    spaced = re.sub(r"\s+", " ", normalize_text(unit or "").strip().lower())
+    for u in (spaced.replace(" ", ""), spaced):  # "m / s" -> "m/s"; "meters per second" keeps its spaces
+        for pattern, canon, cls in UNIT_LOOKUP:
+            if pattern.match(u):
+                return canon, cls
     return None
 
 
@@ -98,4 +99,41 @@ def mentions(text: str) -> list[dict]:
         explicit = re.search(r"\b([uvatsghrxdωαθ]|omega|alpha)\s*(?:\(\w*\))?\s*=\s*$", before)
         out.append({"value": value, "unit": canon, "cls": cls, "before": before,
                     "explicit": EXPLICIT.get(explicit.group(1)) if explicit else None, "span": m.span()})
+    return _join_durations(text, out)
+
+
+SECONDS_PER = {"h": 3600.0, "min": 60.0, "s": 1.0}
+_DURATION_GAP = re.compile(r"^[\s,]*(?:and\s+)?$", re.I)
+
+
+def _join_durations(text: str, found: list[dict]) -> list[dict]:
+    """"13 h 4 min 58 s" is one duration, not three: adjacent time mentions in
+    falling units (h > min > s) become a single time in seconds."""
+    out: list[dict] = []
+    for m in found:
+        prev = out[-1] if out else None
+        if (prev is not None and m["cls"] == "time" and prev["cls"] == "time"
+                and m["unit"] in SECONDS_PER and prev.get("parts_unit") in SECONDS_PER
+                and SECONDS_PER[m["unit"]] < SECONDS_PER[prev["parts_unit"]]
+                and _DURATION_GAP.match(text[prev["span"][1]:m["span"][0]])):
+            prev["value"] = prev["value"] + m["value"] * SECONDS_PER[m["unit"]]
+            prev.update(unit="s", parts_unit=m["unit"], span=(prev["span"][0], m["span"][1]))
+            continue
+        m = dict(m)
+        if m["cls"] == "time" and m["unit"] in SECONDS_PER:
+            m["parts_unit"] = m["unit"]
+            if m["unit"] != "s" and _next_is_smaller_time(text, m, found):
+                m["value"], m["unit"] = m["value"] * SECONDS_PER[m["unit"]], "s"
+        out.append(m)
+    for m in out:
+        m.pop("parts_unit", None)
     return out
+
+
+def _next_is_smaller_time(text: str, m: dict, found: list[dict]) -> bool:
+    later = [n for n in found if n["span"][0] >= m["span"][1]]
+    if not later:
+        return False
+    n = later[0]
+    return (n["cls"] == "time" and n["unit"] in SECONDS_PER and SECONDS_PER[n["unit"]] < SECONDS_PER[m["unit"]]
+            and bool(_DURATION_GAP.match(text[m["span"][1]:n["span"][0]])))

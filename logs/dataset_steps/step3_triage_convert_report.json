@@ -1,0 +1,45 @@
+{
+ "source_rows": 2824,
+ "rows_used": 1119,
+ "written": 1407,
+ "by_answer_source": {
+  "split_labeled": 195,
+  "answer_text": 121,
+  "split_unlabeled": 477,
+  "answer_value": 614
+ },
+ "skipped": {
+  "no assignment reproduced the answer (outside the graph, or extraction miss)": 933,
+  "no number in the answer (conceptual / qualitative)": 586,
+  "multiple choice / true-false": 209,
+  "no quantities with units in the text": 139,
+  "multi-part: no part has a clear numeric answer": 95,
+  "needs a missing figure": 81,
+  "answer unit not kinematic (N, J, %, none...)": 66,
+  "no answer in the dataset": 38,
+  "calculus: no route reproduced the answer": 29,
+  "too many quantities (likely multi-part)": 26,
+  "ambiguous: several assignments reproduce the answer differently": 6,
+  "multi-part: too many answer values": 1
+ },
+ "written_by_subtopic": {
+  "constant_acceleration_equations": 745,
+  "free_fall": 254,
+  "acceleration": 103,
+  "projectile": 92,
+  "speed_velocity": 75,
+  "rotational_kinematics": 37,
+  "distance_displacement": 25,
+  "relative_motion": 22,
+  "motion_graphs": 22,
+  "circular_motion": 17,
+  "motion_basics": 11,
+  "vectors": 4
+ },
+ "calculus_cases": 31,
+ "splits": {
+  "train": 1016,
+  "val": 121,
+  "test": 270
+ }
+}

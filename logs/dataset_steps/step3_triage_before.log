@@ -1,0 +1,7 @@
+933 sub-questions not reproduced
+  nothing solvable         437   (answer_text 30, answer_value 133, split_labeled 128, split_unlabeled 146)
+  far                      355   (answer_text 34, answer_value 119, split_labeled 70, split_unlabeled 132)
+  unit factor               76   (answer_text 12, answer_value 20, split_labeled 11, split_unlabeled 33)
+  close (2.5-10%)           44   (answer_text 6, answer_value 12, split_labeled 10, split_unlabeled 16)
+  sign only                 18   (answer_value 4, split_labeled 9, split_unlabeled 5)
+  compound duration          3   (split_labeled 2, split_unlabeled 1)
